@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biomedical RAG — throughput-per-dollar embedding — Adrien Fallou</title>
+<meta name="description" content="A retrieval-augmented pipeline over biomedical literature, built to maximize embedding throughput per GPU-dollar.">
+<link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+<div class="page">
+
+  <div class="masthead">
+    <a href="../index.html">ADRIEN FALLOU / INDEX</a>
+    <span class="doc-id">§ PROJECT 02</span>
+  </div>
+
+  <h1 class="doc-title">AI assistant for experimental protocols</h1>
+  <p class="doc-subtitle"><a href="https://github.com/afallou/lab-mgr">github.com/afallou/lab-mgr</a></p>
+
+  <article>
+
+    <section>
+      <p>
+        I was working at a <a href="https://www.idylle-labs.com/">Idylle Labs</a>, a biotech startup that productizes research tools sourced directly from labs. Much of the work on both the sourcing and sales side
+        relies on using biomedical articles as signal.
+      </p>
+      <p>
+        That work introduced me to the world of experimental tooling in research; and conversations with team
+        members made me realize that novel experiment designs are often clever evolutions or combinations
+        of existing ones. I thought that AI could help there.
+      </p>
+      <p></p>
+        I decided to explore this topic by building an assistant using RAG on two sources of data:
+        <ul>
+          <li>Open-access biomedical articles from Pubmed</li>
+         <li>Documentation of commercial experimental tools scraped on the Sigma-Aldrich website.</li>
+        </ul>
+        Some commercial tools also have data on the articles for which they were used, so I also
+        extracted those links (but it's a pretty sparse graph).
+      </p>
+      <p>
+        I computed embeddings on both sources of data. The pipeline consisted in:
+        <ul>
+          <li>Python processing logic deployed on Google Cloud Run, including the chunking logic in particular</li>
+          <li>A specialized embedding model (<a href="https://huggingface.co/NeuML/pubmedbert-base-embeddings">pubmed-bert</a>) deployed on a HuggingFace inference endpoint</li>
+          <li>A Qdrant instance to store embeddings</li>
+          <li>Redis queues between the different pipeline stages</li>
+        </ul>
+      </p>
+      <p>
+        I knew from the start that I would need the ability to iterate on parameters of the pipeline, in particular the chunking strategy,
+        and potentially the embedding model. Since GPUs were rented by the hour, I spent time tweaking the number of workers and steps
+        in the pipeline to ensure saturation of the GPUs, to make one indexation pass as fast and cheap as possible.
+      </p>
+      <p>
+        In the end 
+      </p>
+    </section>
+
+  </article>
+
+  <a class="back-link" href="../index.html">Index</a>
+
+</div>
+</body>
+</html>

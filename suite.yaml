@@ -1,0 +1,5 @@
+services:
+  - projet-service
+  - matching-service
+daemons:
+  - matching-service-daemon

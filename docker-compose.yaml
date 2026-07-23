@@ -1,0 +1,142 @@
+# Generated from suite.yaml — do not edit by hand.
+# Services:  projet-service, matching-service
+# Daemons:   matching-service-daemon
+
+x-aws-defaults: &aws-defaults
+  ENVIRONMENT: test
+  AWS_REGION: us-east-1
+  AWS_ACCESS_KEY_ID: test
+  AWS_SECRET_ACCESS_KEY: test
+  AWS_SNS_ENDPOINT_URL: http://localstack:4566
+  AWS_SQS_ENDPOINT_URL: http://localstack:4566
+  LOG_LEVEL: DEBUG
+
+networks:
+  suite-net:
+    driver: bridge
+
+services:
+
+  localstack:
+    image: localstack/localstack:3.0
+    environment:
+      SERVICES: sns,sqs
+      DEFAULT_REGION: us-east-1
+      AWS_DEFAULT_REGION: us-east-1
+    ports:
+      - "4566:4566"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      suite-net:
+        aliases:
+          - localstack.local
+
+  # Provisions the topics/queues/subscriptions the suite's services expect
+  # to already exist, then exits. Other services wait on it via
+  # `service_completed_successfully`.
+  localstack-init:
+    image: amazon/aws-cli:2.15.0
+    depends_on:
+      localstack:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ["/bin/sh", "-c"]
+    command: >
+      "
+      aws --endpoint-url=http://localstack:4566 sns create-topic --name projet-service-events &&
+      aws --endpoint-url=http://localstack:4566 sns create-topic --name matching-service-events &&
+      aws --endpoint-url=http://localstack:4566 sqs create-queue --queue-name matching-service-daemon-queue &&
+      aws --endpoint-url=http://localstack:4566 sns subscribe --topic-arn arn:aws:sns:us-east-1:000000000000:projet-service-events --protocol sqs --notification-endpoint arn:aws:sqs:us-east-1:000000000000:matching-service-daemon-queue
+      "
+    networks:
+      - suite-net
+
+  # Catches HTTP calls to any Globality service that isn't part of this
+  # suite (e.g. identity-service, billing-service, notifications-service),
+  # so services under test don't need the whole backend running.
+  mock-server:
+    image: mockserver/mockserver:5.15.0
+    environment:
+      MOCKSERVER_LOG_LEVEL: WARN
+    networks:
+      suite-net:
+        aliases:
+          - mock-server.local
+
+  projet-service:
+    image: globality/projet-service:${PROJET_SERVICE_TAG:-latest}
+    environment:
+      <<: *aws-defaults
+      SERVICE_NAME: projet-service
+      PORT: "5000"
+      SNS_TOPIC_ARN: arn:aws:sns:us-east-1:000000000000:projet-service-events
+      MATCHING_SERVICE_BASE_URL: matching-service.local
+      IDENTITY_SERVICE_BASE_URL: mock-server.local
+      BILLING_SERVICE_BASE_URL: mock-server.local
+    depends_on:
+      localstack:
+        condition: service_healthy
+      localstack-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      suite-net:
+        aliases:
+          - projet-service.local
+
+  matching-service:
+    image: globality/matching-service:${MATCHING_SERVICE_TAG:-latest}
+    environment:
+      <<: *aws-defaults
+      SERVICE_NAME: matching-service
+      PORT: "5000"
+      SNS_TOPIC_ARN: arn:aws:sns:us-east-1:000000000000:matching-service-events
+      PROJET_SERVICE_BASE_URL: projet-service.local
+      NOTIFICATIONS_SERVICE_BASE_URL: mock-server.local
+    depends_on:
+      localstack:
+        condition: service_healthy
+      localstack-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      suite-net:
+        aliases:
+          - matching-service.local
+
+  matching-service-daemon:
+    image: globality/matching-service:${MATCHING_SERVICE_TAG:-latest}
+    command: ["python", "-m", "matching_service.daemon"]
+    environment:
+      <<: *aws-defaults
+      SERVICE_NAME: matching-service-daemon
+      SQS_QUEUE_URL: http://localstack:4566/000000000000/matching-service-daemon-queue
+      SNS_SUBSCRIBED_TOPICS: projet-service-events
+      PROJET_SERVICE_BASE_URL: projet-service.local
+      MATCHING_SERVICE_BASE_URL: matching-service.local
+    depends_on:
+      localstack:
+        condition: service_healthy
+      localstack-init:
+        condition: service_completed_successfully
+      matching-service:
+        condition: service_healthy
+    networks:
+      suite-net:
+        aliases:
+          - matching-service-daemon.local

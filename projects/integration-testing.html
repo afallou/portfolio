@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biomedical RAG — throughput-per-dollar embedding — Adrien Fallou</title>
+<meta name="description" content="A retrieval-augmented pipeline over biomedical literature, built to maximize embedding throughput per GPU-dollar.">
+<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+</head>
+<body>
+<div class="page">
+
+  <div class="masthead">
+    <a href="../index.html">ADRIEN FALLOU / INDEX</a>
+    <span class="doc-id">§ PROJECT 02</span>
+  </div>
+
+  <h1 class="doc-title">Globality's integration testing framework</h1>
+
+  <article>
+
+    <section>
+      <p>
+        Globality's backend was organized around microservices; and because we build those microservices early on,
+        over time the feature boundaries shifted from the microservices boundaries.
+        This resulted in a typical saga pattern, with one user action resulting in logic being run in multiple services in a sequential fashion,
+        one write in one service triggering an SNS event being fired and in turn being handled by the next service's event handler.
+      </p>
+      <p>
+        This kind of pattern is hard to test in CI, as you need to stand up multiple deployment units and the communication links between them.
+        I tried my hand at this as a side-project. The goal was for engineers to be able to define a test suite easily by describing which services were involved
+        in the suite via a yaml file.
+      </p>
+      <p>
+        v1 used jinja templates to turn this yaml file into a full-fledged docker-compose definition spinning up the required services.
+        The docker-compose allowed proper resolution of HTTP calls; any HTTP request to service that was not running would go to a mock server.
+        LocalStack was used as a local layer replacing AWS services such as SNS and SQS for message-passing. The test themselves were written just like unit tests using standard pytest primitives.
+      </p>
+      <p>
+        v1 had the drawback of using custom templating logic which made it harder for other engineers to help with maintenance. It also required a large CI runner to have enough resources to stand up the services.
+        I took the opportunity of us moving from ECS to Kubernetes to rewrite the tool with off-the-shelf parts, replacing docker-compose with Skaffold, and using Helm charts instead of
+        custom Jinja templates. This also made deployment in CI easier, as each of the services in a suite would be deployed like regular Kubernetes pods.
+      </p>
+      <p>
+        I evangelized the tool to my colleagues and got it adopted, reaching about 20 different cross-services integration suites.
+      </p>
+    </section>
+
+    <section>
+      <h2>Suite definition</h2>
+      <p>
+        A suite is just a list of services and daemons. A generator (Jinja templates in v1, Helm charts in v2) turns that
+        into the full deployment definition — below, the docker-compose file generated for a two-service suite.
+      </p>
+      <div class="carousel code-carousel" data-carousel aria-roledescription="carousel" aria-label="Suite definition files">
+        <div class="carousel-viewport">
+          <ul class="carousel-track" data-carousel-track>
+            <li class="carousel-slide" role="group" aria-roledescription="slide" aria-label="1 of 2">
+              <div class="code-box-wrap">
+                <pre class="code-box"><code class="language-yaml">services:
+  - projet-service
+  - matching-service
+daemons:
+  - matching-service-daemon</code></pre>
+              </div>
+              <p class="carousel-caption">suite.yaml — the suite definition</p>
+            </li>
+            <li class="carousel-slide" role="group" aria-roledescription="slide" aria-label="2 of 2">
+              <div class="code-box-wrap is-truncated">
+                <pre class="code-box"><code class="language-yaml"># Generated from suite.yaml — do not edit by hand.
+# Services:  projet-service, matching-service
+# Daemons:   matching-service-daemon
+
+x-aws-defaults: &amp;aws-defaults
+  ENVIRONMENT: test
+  AWS_REGION: us-east-1
+  AWS_ACCESS_KEY_ID: test
+  AWS_SECRET_ACCESS_KEY: test
+  AWS_SNS_ENDPOINT_URL: http://localstack:4566
+  AWS_SQS_ENDPOINT_URL: http://localstack:4566
+  LOG_LEVEL: DEBUG
+
+networks:
+  suite-net:
+    driver: bridge
+
+services:
+
+  localstack:
+    image: localstack/localstack:3.0
+    environment:
+      SERVICES: sns,sqs
+      DEFAULT_REGION: us-east-1
+      AWS_DEFAULT_REGION: us-east-1
+    ports:
+      - "4566:4566"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      suite-net:
+        aliases:
+          - localstack.local
+
+  # Provisions the topics/queues/subscriptions the suite's services expect
+  # to already exist, then exits. Other services wait on it via
+  # `service_completed_successfully`.
+  localstack-init:
+    image: amazon/aws-cli:2.15.0
+    depends_on:
+      localstack:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ["/bin/sh", "-c"]
+    command: &gt;
+      "
+      aws --endpoint-url=http://localstack:4566 sns create-topic --name projet-service-events &amp;&amp;
+      aws --endpoint-url=http://localstack:4566 sns create-topic --name matching-service-events &amp;&amp;
+      aws --endpoint-url=http://localstack:4566 sqs create-queue --queue-name matching-service-daemon-queue &amp;&amp;
+      aws --endpoint-url=http://localstack:4566 sns subscribe --topic-arn arn:aws:sns:us-east-1:000000000000:projet-service-events --protocol sqs --notification-endpoint arn:aws:sqs:us-east-1:000000000000:matching-service-daemon-queue
+      "
+    networks:
+      - suite-net
+
+  # Catches HTTP calls to any Globality service that isn't part of this
+  # suite (e.g. identity-service, billing-service, notifications-service),
+  # so services under test don't need the whole backend running.
+  mock-server:
+    image: mockserver/mockserver:5.15.0
+    environment:
+      MOCKSERVER_LOG_LEVEL: WARN
+    networks:
+      suite-net:
+        aliases:
+          - mock-server.local
+
+  projet-service:
+    image: globality/projet-service:${PROJET_SERVICE_TAG:-latest}
+    environment:
+      &lt;&lt;: *aws-defaults
+      SERVICE_NAME: projet-service
+      PORT: "5000"
+      SNS_TOPIC_ARN: arn:aws:sns:us-east-1:000000000000:projet-service-events
+      MATCHING_SERVICE_BASE_URL: matching-service.local
+      IDENTITY_SERVICE_BASE_URL: mock-server.local
+      BILLING_SERVICE_BASE_URL: mock-server.local
+    depends_on:
+      localstack:
+        condition: service_healthy
+      localstack-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      suite-net:
+        aliases:
+          - projet-service.local
+
+  matching-service:
+    image: globality/matching-service:${MATCHING_SERVICE_TAG:-latest}
+    environment:
+      &lt;&lt;: *aws-defaults
+      SERVICE_NAME: matching-service
+      PORT: "5000"
+      SNS_TOPIC_ARN: arn:aws:sns:us-east-1:000000000000:matching-service-events
+      PROJET_SERVICE_BASE_URL: projet-service.local
+      NOTIFICATIONS_SERVICE_BASE_URL: mock-server.local
+    depends_on:
+      localstack:
+        condition: service_healthy
+      localstack-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      suite-net:
+        aliases:
+          - matching-service.local
+
+  matching-service-daemon:
+    image: globality/matching-service:${MATCHING_SERVICE_TAG:-latest}
+    command: ["python", "-m", "matching_service.daemon"]
+    environment:
+      &lt;&lt;: *aws-defaults
+      SERVICE_NAME: matching-service-daemon
+      SQS_QUEUE_URL: http://localstack:4566/000000000000/matching-service-daemon-queue
+      SNS_SUBSCRIBED_TOPICS: projet-service-events
+      PROJET_SERVICE_BASE_URL: projet-service.local
+      MATCHING_SERVICE_BASE_URL: matching-service.local
+    depends_on:
+      localstack:
+        condition: service_healthy
+      localstack-init:
+        condition: service_completed_successfully
+      matching-service:
+        condition: service_healthy
+    networks:
+      suite-net:
+        aliases:
+          - matching-service-daemon.local</code></pre>
+              </div>
+              <p class="carousel-caption">docker-compose.yml — generated from suite.yaml (142 lines, scroll to see the rest)</p>
+            </li>
+          </ul>
+        </div>
+        <button class="carousel-btn carousel-prev" type="button" data-carousel-prev aria-label="Previous file">&#8592;</button>
+        <button class="carousel-btn carousel-next" type="button" data-carousel-next aria-label="Next file">&#8594;</button>
+        <div class="carousel-dots" role="tablist" aria-label="Choose file" data-carousel-dots></div>
+      </div>
+    </section>
+
+  </article>
+
+  <a class="back-link" href="../index.html">Index</a>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+(function () {
+  var root = document.querySelector('[data-carousel]');
+  if (!root) return;
+
+  if (window.hljs) {
+    root.querySelectorAll('code').forEach(function (block) { hljs.highlightElement(block); });
+  }
+
+  var viewport = root.querySelector('.carousel-viewport');
+  var track  = root.querySelector('[data-carousel-track]');
+  var slides = Array.prototype.slice.call(track.children);
+  var dotsEl = root.querySelector('[data-carousel-dots]');
+  var prev   = root.querySelector('[data-carousel-prev]');
+  var next   = root.querySelector('[data-carousel-next]');
+  var index  = 0;
+
+  var dots = slides.map(function (_, i) {
+    var dot = document.createElement('button');
+    dot.type = 'button';
+    dot.className = 'carousel-dot';
+    dot.setAttribute('role', 'tab');
+    dot.setAttribute('aria-label', 'File ' + (i + 1));
+    dot.addEventListener('click', function () { go(i); });
+    dotsEl.appendChild(dot);
+    return dot;
+  });
+
+  function go(i) {
+    index = (i + slides.length) % slides.length;
+    track.style.transform = 'translateX(' + (-index * 100) + '%)';
+    slides.forEach(function (s, n) {
+      s.setAttribute('aria-hidden', n === index ? 'false' : 'true');
+    });
+    dots.forEach(function (d, n) {
+      d.setAttribute('aria-selected', n === index ? 'true' : 'false');
+    });
+    if (viewport) viewport.style.height = slides[index].offsetHeight + 'px';
+  }
+
+  prev.addEventListener('click', function () { go(index - 1); });
+  next.addEventListener('click', function () { go(index + 1); });
+
+  root.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft')  { go(index - 1); prev.focus(); }
+    if (e.key === 'ArrowRight') { go(index + 1); next.focus(); }
+  });
+
+  go(0);
+})();
+</script>
+</body>
+</html>
