@@ -21,6 +21,7 @@
   <article>
 
     <section>
+      <h2>Context</h2>
       <p>
         I was working at <a href="https://www.idylle-labs.com/">Idylle Labs</a>, a biotech startup that productizes research tools sourced directly from labs. Much of the work on both the sourcing and sales side
         relies on using biomedical articles as signal.
@@ -30,15 +31,29 @@
         members made me realize that novel experiment designs are often clever evolutions or combinations
         of existing ones. I thought that AI could help there.
       </p>
+    </section>
+    <section>
+      <h2>Data sources</h2>
+
+       <figure class="diagram">
+            <img src="images/lab-mgr.svg" alt="Diagram of the ingestion pipeline for scientific articles and commercial tools">
+            <figcaption>Data ingestion pipeline</figcaption>
+        </figure>
       <p>
         I decided to explore this topic by building an assistant using RAG on two sources of data:
         <ul>
-          <li>Open-access biomedical articles from PubMed</li>
-          <li>Documentation of commercial experimental tools scraped on the Sigma-Aldrich website.</li>
+          <li>1M Open-access biomedical articles from PubMed</li>
+          <li>Documentation of ~300k commercial experimental tools scraped on the Sigma-Aldrich website. Tool documentation can include
+            protocols for common experimental methods using that tool.
+          </li>
         </ul>
-        Some commercial tools also have data on the articles for which they were used, so I also
-        extracted those links (but it's a pretty sparse graph).
+        That data also forms a graph – scientific articles commonly describe their experimental setup in the "materials & methods" section, which often includes references of commercial tools they used.
+        Conversely, presentation pages for experimental tools can include links to scientific work for which they were used.
+        We store that graph in Postgres and use it at query-time.
       </p>
+      </section>
+      <section>
+        <h2>Setup</h2>
       <p>
         I computed embeddings on both sources of data. The pipeline consisted of:
         <ul>
@@ -52,6 +67,10 @@
         I knew from the start that I would need the ability to iterate on parameters of the pipeline, in particular the chunking strategy,
         and potentially the embedding model. Since GPUs were rented by the hour, I spent time tweaking the number of workers and steps
         in the pipeline to ensure saturation of the GPUs, to make one indexation pass as fast and cheap as possible.
+      </p>
+      <p>
+        Results were hard to evaluate, because the difference between it requires expert knowledge to differentiate between a good result (a valid protocol) and a terrible one (a nonsensical  protocol).
+        For that reason, a simple approach using an LLM as a judge doesn't work well without a curated, high-quality data source to judge against.
       </p>
     </section>
 
