@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Biomedical RAG — throughput-per-dollar embedding — Adrien Fallou</title>
-<meta name="description" content="A retrieval-augmented pipeline over biomedical literature, built to maximize embedding throughput per GPU-dollar.">
+<title>Globality's integration testing framework — Adrien Fallou</title>
+<meta name="description" content="A CLI for running cross-microservices integration tests in CI, evolved from a docker-compose setup to Kubernetes with Helm.">
 <link rel="stylesheet" href="../styles.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
 </head>
@@ -13,7 +13,7 @@
 
   <div class="masthead">
     <a href="../index.html">ADRIEN FALLOU / INDEX</a>
-    <span class="doc-id">§ PROJECT 02</span>
+    <span class="doc-id">§ PROJECT 03</span>
   </div>
 
   <h1 class="doc-title">Globality's integration testing framework</h1>
@@ -35,8 +35,8 @@
       </p>
       <p>
         v1 used jinja templates to turn this yaml file into a full-fledged docker-compose definition spinning up the required services.
-        The docker-compose allowed proper resolution of HTTP calls; any HTTP request to service that was not running would go to a mock server.
-        LocalStack was used as a local layer replacing AWS services such as SNS and SQS for message-passing. The test themselves were written just like unit tests using standard pytest primitives.
+        The docker-compose allowed proper resolution of HTTP calls; any HTTP request to a service that was not running would go to a mock server.
+        LocalStack was used as a local layer replacing AWS services such as SNS and SQS for message-passing. The tests themselves were written just like unit tests using standard pytest primitives.
       </p>
       <p>
         I evangelized the tool to my colleagues and got it adopted, reaching about 20 different cross-services integration suites.
@@ -215,7 +215,7 @@ services:
     </p>
     <p>
         About 2 years after writing v1, I took the opportunity of us moving from ECS to Kubernetes to rewrite the tool with off-the-shelf parts, replacing docker-compose with Skaffold, and using Helm charts instead of
-        custom Jinja templates. This also made deployment in CI easier, as each of the services in a suite would be deployed like regular Kubernetes pods.
+        custom Jinja templates. This also made deployment in CI easier, as each of the services in a suite would be deployed as regular Kubernetes pods.
       </p>
       <figure class="diagram">
         <img src="images/henri.svg" alt="Diagram of the test flow across the suite's services and daemons, from the triggering request through the SNS/SQS event chain">

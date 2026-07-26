@@ -22,7 +22,7 @@
 
     <section>
       <p>
-        I was working at a <a href="https://www.idylle-labs.com/">Idylle Labs</a>, a biotech startup that productizes research tools sourced directly from labs. Much of the work on both the sourcing and sales side
+        I was working at <a href="https://www.idylle-labs.com/">Idylle Labs</a>, a biotech startup that productizes research tools sourced directly from labs. Much of the work on both the sourcing and sales side
         relies on using biomedical articles as signal.
       </p>
       <p>
@@ -30,17 +30,17 @@
         members made me realize that novel experiment designs are often clever evolutions or combinations
         of existing ones. I thought that AI could help there.
       </p>
-      <p></p>
+      <p>
         I decided to explore this topic by building an assistant using RAG on two sources of data:
         <ul>
-          <li>Open-access biomedical articles from Pubmed</li>
-         <li>Documentation of commercial experimental tools scraped on the Sigma-Aldrich website.</li>
+          <li>Open-access biomedical articles from PubMed</li>
+          <li>Documentation of commercial experimental tools scraped on the Sigma-Aldrich website.</li>
         </ul>
         Some commercial tools also have data on the articles for which they were used, so I also
         extracted those links (but it's a pretty sparse graph).
       </p>
       <p>
-        I computed embeddings on both sources of data. The pipeline consisted in:
+        I computed embeddings on both sources of data. The pipeline consisted of:
         <ul>
           <li>Python processing logic deployed on Google Cloud Run, including the chunking logic in particular</li>
           <li>A specialized embedding model (<a href="https://huggingface.co/NeuML/pubmedbert-base-embeddings">pubmed-bert</a>) deployed on a HuggingFace inference endpoint</li>
