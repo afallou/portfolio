@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biomedical RAG — throughput-per-dollar embedding — Adrien Fallou</title>
+<meta name="description" content="A retrieval-augmented pipeline over biomedical literature, built to maximize embedding throughput per GPU-dollar.">
+<link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+<div class="page">
+
+  <div class="masthead">
+    <a href="../index.html">ADRIEN FALLOU / INDEX</a>
+    <span class="doc-id">§ PROJECT 02</span>
+  </div>
+
+  <h1 class="doc-title">Globality's data flywheel</h1>
+
+  <article>
+
+    <section>
+      <h2>Context</h2>
+      <p>
+        Globality builds a <b>services procurement platform</b>. It's a two-sided platform with users from a client company (e.g. Santander bank) on one side
+        and service providers on the other. Service providers range from boutique 20-people marketing agencies to the McKinseys of the world.
+      </p>
+      <p>
+        During my tenure there (2016-2023) the main project verticals we served were marketing, consulting and IT. Back then, we were getting to $4B annual procurement spend via the platform; the median project budget was about $100k and the largest project we'd had at that time had a $100M budget.
+    </p>
+    <p>
+        The highest priority data for matching is what we called "SGI": target service offerings (for example: print advertising campaigns), project/provider geography and industry vertical. We had built taxonomies for those entities, and a large part of our machine-learning effort was focused on named-entity recognition for those.
+      </p>
+      <p>
+        <i>
+          The work described below was the work of a team; my contributions were the following:
+          <ul>
+            <li>In 2017 I was part of the team that built the first matching service.</li>
+            <li>In 2018 I built the first version of the provider service, under design guidance from more senior engineer.</li>
+            <li>In 2019-2020 I hired and took the lead of a dedicated provider data pipeline team in London, focused on the provider-side data flywheel and pipeline.</li>
+          </ul>
+          Model training was the responsibility of our data science team, who I worked with but was not part of.
+        </i>
+      </p>
+      </section>
+    <section>
+      <h2>Provider data flywheel</h2>
+      <p>
+        On the provider side, we started by doing our own provider sourcing, we onboarded about 15k providers that way. Once we started signing
+        large customers we focused entirely on onboarding their existing providers, each customer usually a few thousand more.
+
+      </p>
+      <p>
+        In either case we scraped their website to extract that SGI data; we had one machine-learning model for each of S, G and I, taking the
+        scraped webpages as input. We also had a Chrome extension allowing operators to highlight a section of the website and link it the highlighted portion to a named entity. Beyond SGI, we would also extract data such as company size, past clients, case studies, or industry awards they had received.
+
+        <figure class="diagram">
+            <img src="images/provider-data-flywheel.svg" alt="Diagram of the provider data flywheel using a Chrome extension for true labels in model training">
+            <figcaption>Provider-side data flywheel</figcaption>
+        </figure>
+      </p>
+      </section>
+    <section>
+      <h2>Project data flywheel</h2>
+      <p>
+        On the project side, the customer could directly input a free-text project description, from which we would extract S, G and I among other things.
+        The user would then be asked about the project's SGI (in separate questions), with the extracted entities showing up as pre-filled choices that the user could remove.
+
+        <figure class="diagram">
+            <img src="images/project-data-flywheel.svg" alt="Diagram of the project data flywheel, first using a model to extract entities then confirming those entities through user choices">
+            <figcaption>Project-side data flywheel</figcaption>
+        </figure>
+      </p>
+      <p>
+        On both project and provider side, we had raw model predictions as well as a ground truth: from manual annotation in our Chrome extension on the provider side, and from the user's final choices on the project side.
+      </p>
+      </section>
+    <section>
+      <h2>Search and matching pipeline</h2>
+      <p>
+        The extracted provided data was stored Postgres as RDF triples. That data was the input for our matching services; and on the provider side it would also be indexed in ElasticSearch for our internal provider search tool.
+      <p>
+        <p>
+        The matching engine was kept deliberately simple: we filtered on project criteria then had a ranking algorithm, plus a heuristic for matching score cutoff. This was in part because more advanced approaches didn't produce materially better results, and in part because explainability was paramount as matching rationale was presented to the customer-side user.
+
+        <figure class="diagram">
+            <img src="images/matching-pipeline.svg" alt="Diagram showing the matching of providers with project using the extracted data from the flywheel on either side">
+            <figcaption>Matching data pipeline</figcaption>
+        </figure>
+      </p>
+    </section>
+
+  </article>
+
+  <a class="back-link" href="../index.html">Index</a>
+
+</div>
+</body>
+</html>

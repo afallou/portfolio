@@ -373,6 +373,28 @@ article li { margin-bottom: 0.45rem; }
   margin-top: 0.9rem;
 }
 
+/* ---------- diagram ---------- */
+
+.diagram {
+  margin: 1.4rem 0;
+  padding: 1rem;
+  border: 1px solid var(--rule);
+  background: var(--paper-raised);
+}
+
+.diagram img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.diagram figcaption {
+  margin: 0.7rem 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
 /* ---------- code carousel ---------- */
 
 .code-carousel .carousel-track {

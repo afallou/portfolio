@@ -21,6 +21,7 @@
   <article>
 
     <section>
+      <h2>The premise</h2>
       <p>
         Globality's backend was organized around microservices; and because we build those microservices early on,
         over time the feature boundaries shifted from the microservices boundaries.
@@ -38,20 +39,7 @@
         LocalStack was used as a local layer replacing AWS services such as SNS and SQS for message-passing. The test themselves were written just like unit tests using standard pytest primitives.
       </p>
       <p>
-        v1 had the drawback of using custom templating logic which made it harder for other engineers to help with maintenance. It also required a large CI runner to have enough resources to stand up the services.
-        I took the opportunity of us moving from ECS to Kubernetes to rewrite the tool with off-the-shelf parts, replacing docker-compose with Skaffold, and using Helm charts instead of
-        custom Jinja templates. This also made deployment in CI easier, as each of the services in a suite would be deployed like regular Kubernetes pods.
-      </p>
-      <p>
         I evangelized the tool to my colleagues and got it adopted, reaching about 20 different cross-services integration suites.
-      </p>
-    </section>
-
-    <section>
-      <h2>Suite definition</h2>
-      <p>
-        A suite is just a list of services and daemons. A generator (Jinja templates in v1, Helm charts in v2) turns that
-        into the full deployment definition — below, the docker-compose file generated for a two-service suite.
       </p>
       <div class="carousel code-carousel" data-carousel aria-roledescription="carousel" aria-label="Suite definition files">
         <div class="carousel-viewport">
@@ -64,7 +52,7 @@
 daemons:
   - matching-service-daemon</code></pre>
               </div>
-              <p class="carousel-caption">suite.yaml — the suite definition</p>
+              <p class="carousel-caption">An example suite definition</p>
             </li>
             <li class="carousel-slide" role="group" aria-roledescription="slide" aria-label="2 of 2">
               <div class="code-box-wrap is-truncated">
@@ -211,7 +199,7 @@ services:
         aliases:
           - matching-service-daemon.local</code></pre>
               </div>
-              <p class="carousel-caption">docker-compose.yml — generated from suite.yaml (142 lines, scroll to see the rest)</p>
+              <p class="carousel-caption">The resulting generated docker-compose file</p>
             </li>
           </ul>
         </div>
@@ -219,6 +207,20 @@ services:
         <button class="carousel-btn carousel-next" type="button" data-carousel-next aria-label="Next file">&#8594;</button>
         <div class="carousel-dots" role="tablist" aria-label="Choose file" data-carousel-dots></div>
       </div>
+    </section>
+    <section>
+      <h2>From docker-compose to Kubernetes</h2>
+      <p>
+        v1 had the drawback of using custom templating logic which made it harder for other engineers to help with maintenance. It also required a large CI runner to have enough resources to stand up the services.
+    </p>
+    <p>
+        About 2 years after writing v1, I took the opportunity of us moving from ECS to Kubernetes to rewrite the tool with off-the-shelf parts, replacing docker-compose with Skaffold, and using Helm charts instead of
+        custom Jinja templates. This also made deployment in CI easier, as each of the services in a suite would be deployed like regular Kubernetes pods.
+      </p>
+      <figure class="diagram">
+        <img src="images/henri.svg" alt="Diagram of the test flow across the suite's services and daemons, from the triggering request through the SNS/SQS event chain">
+        <figcaption>Example test flow for the suite defined above</figcaption>
+      </figure>
     </section>
 
   </article>
