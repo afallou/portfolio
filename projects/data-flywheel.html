@@ -36,7 +36,7 @@
           The work described below was the work of a team; my contributions were the following:
           <ul>
             <li>In 2017 I was part of the team that built the first matching service.</li>
-            <li>In 2018 I built the first version of the provider service, under design guidance from more senior engineer.</li>
+            <li>In 2018 I built the first version of the provider service, under design guidance from a more senior engineer.</li>
             <li>In 2019-2020 I hired and took the lead of a dedicated provider data pipeline team in London, focused on the provider-side data flywheel and pipeline.</li>
           </ul>
           Model training was the responsibility of our data science team, who I worked with but was not part of.
@@ -52,7 +52,7 @@
       </p>
       <p>
         In either case we scraped their website to extract that SGI data; we had one machine-learning model for each of S, G and I, taking the
-        scraped webpages as input. We also had a Chrome extension allowing operators to highlight a section of the website and link it the highlighted portion to a named entity. Beyond SGI, we would also extract data such as company size, past clients, case studies, or industry awards they had received.
+        scraped webpages as input. We also had a Chrome extension allowing operators to highlight a section of the website and link the highlighted portion to a named entity. Beyond SGI, we would also extract data such as company size, past clients, case studies, or industry awards they had received.
 
         <figure class="diagram">
             <img src="images/provider-data-flywheel.svg" alt="Diagram of the provider data flywheel using a Chrome extension for true labels in model training">
@@ -78,9 +78,9 @@
     <section>
       <h2>Search and matching pipeline</h2>
       <p>
-        The extracted provided data was stored Postgres as RDF triples. That data was the input for our matching services; and on the provider side it would also be indexed in ElasticSearch for our internal provider search tool.
+        The extracted provider data was stored in Postgres as RDF triples. That data was the input for our matching services; and on the provider side it would also be indexed in Elasticsearch for our internal provider search tool.
+      </p>
       <p>
-        <p>
         The matching engine was kept deliberately simple: we filtered on project criteria then had a ranking algorithm, plus a heuristic for matching score cutoff. This was in part because more advanced approaches didn't produce materially better results, and in part because explainability was paramount as matching rationale was presented to the customer-side user.
 
         <figure class="diagram">
